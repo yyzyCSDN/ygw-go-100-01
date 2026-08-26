@@ -133,6 +133,12 @@ func (r *Registry) ApplyGrade(id string, grade model.Grade, seq int64) error {
 		r.mu.Unlock()
 		return fmt.Errorf("%w: %s", ErrOffline, id)
 	}
+	if state.Local {
+		// 机务在灯箱就地操作期间，集控/自动侧不得继续下发档位，
+		// 否则刚被就地关掉的跑道灯会按自动档复亮，危及跑道边作业人员。
+		r.mu.Unlock()
+		return fmt.Errorf("%w: %s", ErrLocal, id)
+	}
 	device := r.device
 	r.mu.Unlock()
 	if err := device.Apply(id, grade); err != nil {
