@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>助航灯光监控台</title>
+<style>
+body { font-family: "Microsoft YaHei", sans-serif; margin: 0; background: #10151c; color: #d9e2ef; }
+header { padding: 14px 22px; background: #17212b; border-bottom: 1px solid #2a3947; }
+h1 { font-size: 18px; margin: 0; }
+main { padding: 18px 22px; display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
+.card { background: #17212b; border: 1px solid #2a3947; border-radius: 8px; padding: 14px; }
+.stat { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed #24313e; }
+.stat:last-child { border-bottom: none; }
+.ok { color: #53d769; } .warn { color: #f5a623; } .bad { color: #ff5b5b; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #24313e; }
+.actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+button { background: #24405a; color: #d9e2ef; border: 1px solid #35607f; border-radius: 5px; padding: 7px 12px; cursor: pointer; }
+button:hover { background: #2d5375; }
+select, input { background: #0f151c; color: #d9e2ef; border: 1px solid #35607f; border-radius: 5px; padding: 6px; }
+</style>
+</head>
+<body>
+<header><h1>助航灯光监控台 · RunwayLightingControl</h1></header>
+<main>
+  <section>
+    <div class="card">
+      <h3>运行概况</h3>
+      <div class="stat"><span>灯光等级</span><b id="grade">-</b></div>
+      <div class="stat"><span>回路总数</span><b id="circuits">-</b></div>
+      <div class="stat"><span>在线</span><b id="online">-</b></div>
+      <div class="stat"><span>故障</span><b id="faults">-</b></div>
+      <div class="stat"><span>备用切换</span><b id="backups">-</b></div>
+      <div class="stat"><span>顺序闪光</span><b id="flash">-</b></div>
+      <div class="stat"><span>记录条数</span><b id="records">-</b></div>
+      <div class="stat"><span>占用句柄</span><b id="handles">-</b></div>
+    </div>
+    <div class="card actions">
+      <select id="gradeSel">
+        <option value="0">off</option>
+        <option value="1">1 级</option>
+        <option value="2">2 级</option>
+        <option value="3">3 级</option>
+        <option value="4">4 级</option>
+        <option value="5">5 级</option>
+      </select>
+      <button onclick="setGrade()">下发等级</button>
+      <button onclick="flashStart()">顺序闪光</button>
+      <button onclick="recover()">启动恢复</button>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <h3>回路状态</h3>
+      <table>
+        <thead><tr><th>回路</th><th>相态</th><th>等级</th><th>故障</th><th>就地</th><th>备用</th></tr></thead>
+        <tbody id="circuitRows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+async function loadStatus() {
+  const res = await fetch("/api/v1/status");
+  const data = await res.json();
+  const s = data.status;
+  document.getElementById("grade").textContent = s.Grade + " 级";
+  document.getElementById("circuits").textContent = s.Circuits;
+  document.getElementById("online").textContent = s.Online;
+  document.getElementById("faults").textContent = s.Faults;
+  document.getElementById("backups").textContent = s.Backups + " (失败 " + s.FailedBackups + ")";
+  document.getElementById("flash").textContent = s.Flash;
+  document.getElementById("records").textContent = s.RecordCount;
+  document.getElementById("handles").textContent = s.OpenHandles;
+}
+async function loadCircuits() {
+  const res = await fetch("/api/v1/circuits");
+  const data = await res.json();
+  const rows = document.getElementById("circuitRows");
+  rows.innerHTML = "";
+  for (const c of data.circuits) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + c.ID + "</td><td>" + c.Phase + "</td><td>" + c.Grade + "</td><td class='" + (c.Fault ? "bad" : "ok") + "'>" + c.Fault + "</td><td>" + c.Local + "</td><td>" + (c.BackupID || "-") + "</td>";
+    rows.appendChild(tr);
+  }
+}
+async function setGrade() {
+  const grade = parseInt(document.getElementById("gradeSel").value, 10);
+  await fetch("/api/v1/level", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ grade: grade }) });
+  refresh();
+}
+async function flashStart() {
+  await fetch("/api/v1/flash/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ circuits: ["RWY-01"] }) });
+  refresh();
+}
+async function recover() {
+  await fetch("/api/v1/circuits/recover", { method: "POST" });
+  refresh();
+}
+function refresh() {
+  loadStatus();
+  loadCircuits();
+}
+setInterval(refresh, 2000);
+refresh();
+</script>
+</body>
+</html>
