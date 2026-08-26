@@ -133,6 +133,12 @@ func (r *Registry) ApplyGrade(id string, grade model.Grade, seq int64) error {
 		r.mu.Unlock()
 		return fmt.Errorf("%w: %s", ErrLocal, id)
 	}
+	// 目标回路必须在线：故障或已转备用（主路灭灯）时，等级下发不应放行，
+	// 否则设备即便接受指令、现场灯不亮，塔台却仍以为切换成功，跑道将出现暗段。
+	if state.Fault || state.Phase != model.PhaseOnline {
+		r.mu.Unlock()
+		return fmt.Errorf("%w: %s", ErrOffline, id)
+	}
 	device := r.device
 	r.mu.Unlock()
 	if err := device.Apply(id, grade); err != nil {
