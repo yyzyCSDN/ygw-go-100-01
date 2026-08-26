@@ -25,7 +25,6 @@ type Registry struct {
 	states  map[string]*State
 	backups map[string]string
 	device  Device
-	latest  *State
 }
 
 func NewRegistry(device Device) *Registry {
@@ -69,9 +68,6 @@ func (r *Registry) BackupOf(id string) (string, bool) {
 func (r *Registry) Get(id string) (model.Circuit, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.latest != nil {
-		return r.latest.View(), true
-	}
 	state, ok := r.states[id]
 	if !ok {
 		return model.Circuit{}, false
@@ -184,10 +180,14 @@ func (r *Registry) ReportStatus(id string, report model.Report) (model.Circuit, 
 func (r *Registry) ReportAll(report model.Report) (model.Circuit, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.states[report.ID]; !ok {
+	state, ok := r.states[report.ID]
+	if !ok {
 		return model.Circuit{}, fmt.Errorf("%w: %s", ErrUnknown, report.ID)
 	}
-	state := NewState(report.ID)
+	// Each circuit's status is recorded against its own ID so that
+	// concurrent reports from different circuits do not overwrite each
+	// other. A fault from one circuit must not be masked by an online
+	// report from another arriving shortly after.
 	if report.Fault {
 		state.MarkFault(report.Seq)
 	} else {
@@ -196,7 +196,6 @@ func (r *Registry) ReportAll(report model.Report) (model.Circuit, error) {
 			state.ApplyGrade(report.Grade, report.Seq)
 		}
 	}
-	r.latest = state
 	return state.View(), nil
 }
 
