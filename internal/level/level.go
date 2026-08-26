@@ -26,7 +26,6 @@ type Service struct {
 	alarm          *alarm.Manager
 	confirmTimeout time.Duration
 	seq            int64
-	backupGrade    model.Grade
 	mu             sync.Mutex
 }
 
@@ -38,7 +37,6 @@ func NewService(reg *circuit.Registry, pr probe.Probe, fs *flash.Sequencer, rec 
 		rec:            rec,
 		bus:            bus,
 		store:          NewStore(model.GradeOff),
-		backupGrade:    model.GradeOff,
 		confirmTimeout: confirmTimeout,
 	}
 	svc.alarm = alarm.NewManager(svc, reg)
@@ -191,7 +189,7 @@ func (s *Service) SwitchToBackup(id, backupID string, seq int64) error {
 }
 
 func (s *Service) evaluateBackup() model.Grade {
-	return s.backupGrade
+	return s.store.Current()
 }
 
 func (s *Service) ApplyRecovery() error {
