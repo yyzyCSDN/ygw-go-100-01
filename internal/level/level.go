@@ -87,7 +87,9 @@ func (s *Service) SetGradeAll(grade model.Grade) (int, error) {
 }
 
 func (s *Service) performSwitch(id string, grade model.Grade, seq int64) error {
-	_ = s.reg.ApplyGrade(id, grade, seq)
+	if err := s.reg.ApplyGrade(id, grade, seq); err != nil {
+		return err
+	}
 	s.store.SetGrade(grade)
 	s.logRecord(id, "switch", fmt.Sprintf("grade %d", grade))
 	s.bus.Publish(model.NewEvent(model.EventSwitch, id, grade, seq, time.Now().Unix()))
