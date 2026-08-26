@@ -1,0 +1,16 @@
+.git
+.claude
+.verification-cache
+evidence
+runner
+staging
+workspaces
+case_metadata
+cases
+private_oracles
+verify-workspaces
+*.jsonl
+*.zip
+*.key
+*.pem
+data
